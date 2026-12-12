@@ -1,0 +1,17 @@
+# Native theme only: no external fonts, assets or injected page styles.
+[theme]
+base = "dark"
+primaryColor = "#167D65"
+backgroundColor = "#0C141C"
+secondaryBackgroundColor = "#172631"
+textColor = "#E6F0EE"
+borderColor = "#2A4149"
+linkColor = "#62E0B8"
+baseRadius = "0.75rem"
+buttonRadius = "0.5rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#101E27"
+secondaryBackgroundColor = "#1A303A"

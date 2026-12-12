@@ -1,6 +1,7 @@
 [project]
 name = "local-agent"
 version = "0.1.0"
+license = "MIT"
 description = "A Docker-only offline chatbot with retrieval and native tool calls"
 requires-python = ">=3.12,<3.13"
 dependencies = [

@@ -101,6 +101,33 @@ def make_agent():
     return runner, cfg
 
 
+def answer_body(text):
+    """Drop model-authored source footers; provenance belongs to execution records.
+
+    Also applied to saved replies, so old invented source footers are not displayed
+    again or replayed into the model's history.
+    """
+    heading = (r"(?:^|\n|(?<=[.!?]) )\s*(?:#{1,6}\s*)?(?:\*\*|__)?"
+               r"(?:sources?|references?|citations?)(?:\*\*|__)?\s*"
+               r"(?::(?:\*\*|__)?|(?=\n|$))")
+    return re.split(heading, text, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+
+
+def verified_sources(trace):
+    return sorted({source for event in trace
+                   if event["name"] == "search_documents" and event["status"] == "success"
+                   for source in event["sources"]})
+
+
+def provenance(trace):
+    sources = verified_sources(trace)
+    if sources:
+        return "Retrieved documents: " + ", ".join(sources)
+    if any(event["name"] == "calculate" and event["status"] == "success" for event in trace):
+        return "Calculator result; no local documents retrieved."
+    return "General knowledge or chat context — no local documents retrieved."
+
+
 def recent_history(history, cfg, question):
     # Whole user/answer pairs only. Reserve half the available context for the
     # current question's reasoning and tools; keep the complete transcript on disk.
@@ -110,7 +137,7 @@ def recent_history(history, cfg, question):
     for turn in reversed(history):
         if turn.get("error") or not turn.get("answer"):
             continue
-        pair = [HumanMessage(turn["question"]), AIMessage(turn["answer"])]
+        pair = [HumanMessage(turn["question"]), AIMessage(answer_body(turn["answer"]))]
         size = context_tokens(pair)
         if used + size > budget:
             break
@@ -133,11 +160,11 @@ def run_agent(runner, cfg, question, history=()):
                                    stream_mode="values"):
             messages = state["messages"]
         final = messages[-1]
-        if not isinstance(final, AIMessage) or final.tool_calls or not final.text.strip():
+        if not isinstance(final, AIMessage) or final.tool_calls or not answer_body(final.text):
             raise RuntimeError("Model returned no final answer. Check tool traces and retry.")
     except Exception as exc:
         error = f"Agent stopped: {exc}. Check settings/logs; retry or start a new chat."
-    return {"answer": messages[-1].text if not error else "", "error": error,
+    return {"answer": answer_body(messages[-1].text) if not error else "", "error": error,
             "messages": messages[len(initial):]}
 
 

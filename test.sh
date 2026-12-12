@@ -6,6 +6,9 @@ prerequisites
 artifacts
 for script in "$ROOT"/*.sh; do bash -n "$script"; done
 case "${1:-unit}" in
+  docs)
+    dc run --rm --no-deps --pull never -v "$ROOT:/repository:ro" app python /repository/scripts/check_docs.py
+    ;;
   unit)
     dc run --rm --no-deps --pull never app python -X pycache_prefix=/tmp/pycache -m compileall -q app.py agent.py rag.py sessions.py tests
     dc run --rm --no-deps --pull never app python -m unittest discover -s tests -v
@@ -49,5 +52,5 @@ else:
     dc exec -T app python -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8501/_stcore/health", timeout=3).read().decode())'
     dc run --rm --no-deps --pull never -e REAL_MODELS=1 app python -m unittest discover -s tests -v
     ;;
-  *) fail 'Usage: ./test.sh [unit|sessions|smoke|offline]';;
+  *) fail 'Usage: ./test.sh [unit|docs|sessions|smoke|offline]';;
 esac

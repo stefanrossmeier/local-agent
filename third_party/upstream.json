@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "components": [
+    {
+      "id": "uv",
+      "version": "0.13.14",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/astral-sh/uv/tree/0.13.14",
+      "files": [
+        {
+          "name": "LICENSE-MIT",
+          "url": "https://raw.githubusercontent.com/astral-sh/uv/0.13.14/LICENSE-MIT",
+          "sha256": "1cc45f0d9906624c92d834f7890c75f1f6fc6e5216743a8a26cb089dd0ca72b3"
+        },
+        {
+          "name": "LICENSE-APACHE",
+          "url": "https://raw.githubusercontent.com/astral-sh/uv/0.13.14/LICENSE-APACHE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ]
+    },
+    {
+      "id": "streamlit",
+      "version": "1.68.0",
+      "python_name": "streamlit",
+      "license": "Apache-2.0",
+      "source": "https://github.com/streamlit/streamlit/tree/1.68.0",
+      "files": [
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/streamlit/streamlit/1.68.0/LICENSE",
+          "sha256": "c95bae1d1ce0235ecccd3560b772ec1efb97f348a79f0fbe0a634f0c2ccefe2c"
+        }
+      ]
+    },
+    {
+      "id": "tokenizers",
+      "version": "0.23.3",
+      "python_name": "tokenizers",
+      "license": "Apache-2.0",
+      "source": "https://github.com/huggingface/tokenizers/tree/v0.23.3",
+      "files": [
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/huggingface/tokenizers/v0.23.3/LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ]
+    },
+    {
+      "id": "ollama",
+      "version": "0.40.22",
+      "license": "MIT",
+      "source": "https://github.com/ollama/ollama/tree/v0.40.22",
+      "files": [
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/ollama/ollama/v0.40.22/LICENSE",
+          "sha256": "5934ed2ce0d15154bcdb9c85203210abac0da4314af34081e36df4599f90b226"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5:4b",
+      "version": "upstream license snapshot",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/Qwen/Qwen3.5-4B",
+      "files": [
+        {
+          "name": "LICENSE",
+          "url": "https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/LICENSE",
+          "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-embedding:0.6b",
+      "version": "upstream license snapshot",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B",
+      "note": "The official model card declares Apache-2.0; the license text is from Apache because the model repository has no separate LICENSE file.",
+      "files": [
+        {
+          "name": "Apache-2.0.txt",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "id": "MPL-2.0",
+      "version": "2.0",
+      "license": "MPL-2.0",
+      "source": "https://www.mozilla.org/MPL/2.0/",
+      "note": "Full license text referenced by packages including certifi and tqdm; their original copyright notices remain in the wheel notices.",
+      "files": [
+        {
+          "name": "MPL-2.0.txt",
+          "url": "https://www.mozilla.org/media/MPL/2.0/index.txt",
+          "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04"
+        }
+      ]
+    }
+  ]
+}

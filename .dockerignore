@@ -8,3 +8,9 @@
 !tests/
 !tests/*.py
 !entrypoint.sh
+!.streamlit/
+!.streamlit/config.toml
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!third_party/
+!third_party/**

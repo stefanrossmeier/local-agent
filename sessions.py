@@ -69,6 +69,19 @@ class ChatStore:
         with self.connection() as db:
             db.execute("DELETE FROM chats WHERE id=?", (chat_id,))
 
+    def clear(self):
+        """Erase saved chats and reclaim SQLite pages; callers must stop the app first."""
+        with self.connection() as db:
+            db.execute("PRAGMA secure_delete=ON")
+            count = db.execute("SELECT COUNT(*) FROM chats").fetchone()[0]
+            db.execute("DELETE FROM chats")
+        # Preserve the AUTOINCREMENT high-water mark to reject old in-flight replies.
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return count
+
     def start_turn(self, chat_id, question):
         if not question.strip() or len(question) > 1000:
             raise ValueError("Enter a question of 1–1000 characters.")
@@ -96,3 +109,13 @@ class ChatStore:
         with self.connection() as db:
             rows = db.execute("SELECT * FROM turns WHERE chat_id=? ORDER BY id", (chat_id,)).fetchall()
         return [{**dict(row), "trace": json.loads(row["trace"])} for row in rows]
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Manage the local conversation database.")
+    parser.add_argument("--clear", action="store_true", required=True,
+                        help="Permanently remove every saved conversation. Stop the app first.")
+    parser.parse_args()
+    print(f"Deleted {ChatStore().clear()} saved chats. The conversation database is empty.")

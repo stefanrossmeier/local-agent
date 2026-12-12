@@ -14,6 +14,9 @@ RUN uv sync --frozen --no-dev --no-install-project && \
     mkdir /storage /sessions && chown agent:agent /storage /sessions
 COPY app.py agent.py rag.py sessions.py ./
 COPY tests ./tests
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY third_party ./third_party
+COPY .streamlit/config.toml ./.streamlit/config.toml
 COPY --chmod=755 entrypoint.sh /usr/local/bin/local-agent-entrypoint
 ENV HOME=/home/agent
 ENTRYPOINT ["local-agent-entrypoint"]

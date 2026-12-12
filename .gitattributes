@@ -1,0 +1,4 @@
+# Preserve verbatim upstream notice whitespace; keep generated records out of code diffs.
+third_party/THIRD_PARTY_LICENSES.txt linguist-generated=true -whitespace
+third_party/manifest.json linguist-generated=true
+third_party/README.md linguist-generated=true

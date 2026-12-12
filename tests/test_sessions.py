@@ -63,6 +63,23 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.store.load_turns(new)[0]["answer"], "")
         self.assertIsNone(self.store.get_chat(old))
 
+    def test_clear_removes_every_chat_and_turn_and_rejects_late_replies(self):
+        first, second = self.store.create_chat(), self.store.create_chat()
+        old_turn = self.store.start_turn(first, "An old private question")
+        self.store.finish_turn(old_turn, "An old answer", EXAMPLE_TRACE)
+        self.store.start_turn(second, "An interrupted question")
+        self.assertEqual(self.store.clear(), 2)
+        reopened = ChatStore(self.path)
+        self.assertEqual(reopened.list_chats(), [])
+        with reopened.connection() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM turns").fetchone()[0], 0)
+        self.assertEqual(reopened.clear(), 0)
+        new_chat = reopened.create_chat()
+        new_turn = reopened.start_turn(new_chat, "A new question")
+        self.assertGreater(new_turn, old_turn)
+        with self.assertRaises(LookupError):
+            reopened.finish_turn(old_turn, "Late reply", [])
+
     def test_titles_and_ids_are_data(self):
         chat = self.store.create_chat()
         self.store.rename_chat(chat, "O'Brien; SELECT 'title'")
@@ -138,29 +155,54 @@ class SidebarTests(unittest.TestCase):
 
     @staticmethod
     def selected(app):
-        value = app.query_params["chat"]
+        value = app.query_params.get("chat")
         return value[0] if isinstance(value, list) else value
 
     @staticmethod
     def open_chat(app, chat):
         return next(button for button in app.sidebar.button if button.key == f"open_{chat}")
 
+    def test_new_chat_stays_a_draft_until_first_message(self):
+        app = self.app()
+        self.assertEqual(self.store.list_chats(), [])
+        self.assertEqual([b.label for b in app.sidebar.button], ["New chat"])
+        for _ in range(3):
+            self.button(app, "New chat").click().run()
+            self.assertFalse(app.exception, app.exception)
+        self.assertEqual(self.store.list_chats(), [])
+        self.assertIsNone(self.selected(app))
+        app.chat_input[0].set_value("A fresh conversation").run()
+        self.assertFalse(app.exception, app.exception)
+        saved = self.selected(app)
+        self.assertEqual(len(self.store.list_chats()), 1)
+        self.assertEqual(self.store.get_chat(saved)["title"], "A fresh conversation")
+        self.assertEqual(len(self.store.load_turns(saved)), 1)
+        self.button(app, "New chat").click().run()
+        self.assertIsNone(self.selected(app))
+        self.assertEqual(len(self.store.list_chats()), 1)
+        self.assertEqual(len(app.chat_message), 0)
+        self.open_chat(app, saved).click().run()
+        self.assertEqual(len(app.chat_message), 2)
+        invalid = self.app("missing-chat")
+        self.assertIsNone(self.selected(invalid))
+        self.assertEqual(len(self.store.list_chats()), 1)
+
     def test_duplicate_titles_still_select_the_correct_chat(self):
         first, second = self.store.create_chat(), self.store.create_chat()
+        for chat in (first, second):
+            turn = self.store.start_turn(chat, "Example question")
+            self.store.finish_turn(turn, "Example answer", [])
+            self.store.rename_chat(chat, "Same title")
         app = self.app(first)
         self.open_chat(app, second).click().run()
         self.assertFalse(app.exception, app.exception)
         self.assertEqual(self.selected(app), second)
-        self.button(app, "New chat").click().run()
-        new_chat = self.selected(app)
-        self.assertNotIn(new_chat, (first, second))
         app.sidebar.text_input[0].set_value("Distinct title")
         self.button(app, "Rename").click().run()
         self.assertFalse(app.exception, app.exception)
-        self.assertEqual(self.selected(app), new_chat)
-        self.assertEqual(self.store.get_chat(new_chat)["title"], "Distinct title")
-        self.assertEqual(self.store.get_chat(first)["title"], "New chat")
-        self.assertEqual(self.store.get_chat(second)["title"], "New chat")
+        self.assertEqual(self.selected(app), second)
+        self.assertEqual(self.store.get_chat(second)["title"], "Distinct title")
+        self.assertEqual(self.store.get_chat(first)["title"], "Same title")
 
     def test_reopen_continue_switch_rename_and_delete(self):
         first, second = self.store.create_chat(), self.store.create_chat()
@@ -171,7 +213,7 @@ class SidebarTests(unittest.TestCase):
             self.store.finish_turn(turn, answer, EXAMPLE_TRACE)
         app = self.app(first)
         self.assertEqual(len(app.chat_message), 6)
-        self.assertEqual(len(app.expander), 3)
+        self.assertEqual(sum(e.label.startswith("Tool:") for e in app.expander), 3)
         app.chat_input[0].set_value("What is my code?").run()
         self.assertFalse(app.exception, app.exception)
         self.assertTrue(any("MAPLE-37" in m.content for m in self.fake.inputs[-1]))
@@ -190,17 +232,31 @@ class SidebarTests(unittest.TestCase):
         self.assertEqual(len(self.store.load_turns(first)), 4)
         self.button(app, "New chat").click().run()
         self.assertFalse(app.exception, app.exception)
-        self.assertEqual(len(self.store.list_chats()), 2)
+        self.assertEqual(len(self.store.list_chats()), 1)
         self.assertEqual(len(app.chat_message), 0)
+        self.assertIsNone(self.selected(app))
+        app.chat_input[0].set_value("Start another conversation").run()
+        self.assertFalse(app.exception, app.exception)
         new_chat = self.selected(app)
         self.assertNotEqual(new_chat, first)
-        self.assertEqual(self.store.get_chat(new_chat)["title"], "New chat")
+        self.assertEqual(self.store.get_chat(new_chat)["title"], "Start another conversation")
         app.sidebar.text_input[0].set_value("The newly selected chat")
         self.button(app, "Rename").click().run()
         self.assertFalse(app.exception, app.exception)
         self.assertEqual(self.selected(app), new_chat)
         self.assertEqual(self.store.get_chat(new_chat)["title"], "The newly selected chat")
         self.assertEqual(self.store.get_chat(first)["title"], "My code is MAPLE-37.")
+
+    def test_old_invented_source_footer_is_not_displayed_or_replayed(self):
+        chat = self.store.create_chat()
+        turn = self.store.start_turn(chat, "Where is Lionel Messi from?")
+        self.store.finish_turn(turn, "Lionel Messi was born in Rosario, Argentina.\nSources: biography.md", [])
+        app = self.app(chat)
+        self.assertFalse(any("biography.md" in item.value for item in app.markdown))
+        self.assertTrue(any("General knowledge" in item.value for item in app.caption))
+        app.chat_input[0].set_value("Tell me more.").run()
+        self.assertFalse(app.exception, app.exception)
+        self.assertFalse(any("biography.md" in m.content for m in self.fake.inputs[-1]))
 
     def test_saved_chats_readable_when_agent_is_unavailable(self):
         chat = self.store.create_chat()

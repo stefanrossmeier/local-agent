@@ -1,6 +1,7 @@
 """Deterministic checks by default; REAL_MODELS=1 adds real integration checks."""
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 import unittest
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from langchain_core.messages import AIMessage, ToolMessage
 
-from agent import arithmetic, context_tokens, make_agent, run_agent, tool_trace
+from agent import answer_body, arithmetic, context_tokens, make_agent, provenance, run_agent, tool_trace, verified_sources
 from rag import build_index, open_index, search, settings, signature
 
 DEMO = ("I want to order three Tern-X17 robots for delivery to Germany. "
@@ -85,6 +86,33 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(trace[0]["result"], "actual passage")
 
 
+class ProvenanceTests(unittest.TestCase):
+    def test_invented_source_footers_are_removed_from_actual_answer_path(self):
+        body = "Lionel Messi was born in Rosario, Argentina."
+        class Runner:
+            def stream(self, state, config, stream_mode):
+                yield {"messages": state["messages"] + [AIMessage(content=self.answer)]}
+        runner = Runner()
+        for footer in ("\nSources: biography.md", "\n**Sources:** biography.md",
+                       "\n### References\n- biography.md", " Sources: biography.md"):
+            with self.subTest(footer=footer):
+                runner.answer = body + footer
+                result = run_agent(runner, settings(), "Where is Lionel Messi from?")
+                self.assertIsNone(result["error"])
+                self.assertEqual(result["answer"], body)
+                self.assertEqual(verified_sources(tool_trace(result["messages"])), [])
+                self.assertIn("General knowledge", provenance(tool_trace(result["messages"])))
+        self.assertEqual(answer_body("Source code can be useful."), "Source code can be useful.")
+
+    def test_provenance_uses_only_successful_document_tool_records(self):
+        trace = [{"name": "search_documents", "status": "success", "sources": ["products.md", "shipping.md"]},
+                 {"name": "search_documents", "status": "error", "sources": ["biography.md"]},
+                 {"name": "calculate", "status": "success", "sources": ["invented.md"]}]
+        self.assertEqual(verified_sources(trace), ["products.md", "shipping.md"])
+        self.assertEqual(provenance(trace), "Retrieved documents: products.md, shipping.md")
+        self.assertEqual(provenance(trace[-1:]), "Calculator result; no local documents retrieved.")
+
+
 @unittest.skipUnless(os.environ.get("REAL_MODELS") == "1", "requires setup and actual Ollama models")
 class RealModelTests(unittest.TestCase):
     @classmethod
@@ -141,10 +169,23 @@ class RealModelTests(unittest.TestCase):
         # Allow one combined calculation or several legitimate arithmetic steps.
         values = [Decimal(t["result"]) for t in trace if t["name"] == "calculate"]
         self.assertIn(Decimal("430.90"), values)
+        # Reject contradictory invented amounts even if the correct total also appears.
+        evidenced_amounts = {Decimal(n) for n in re.findall(r"\b\d+\.\d{2}\b", retrieved)} | set(values)
+        stated_amounts = {Decimal(n.replace(",", ".")) for n in re.findall(r"\b\d+[.,]\d{2}\b", result["answer"])}
+        self.assertTrue(stated_amounts.issubset(evidenced_amounts), stated_amounts - evidenced_amounts)
         self.assertRegex(result["answer"], r"430[.,]90")
         self.assertRegex(result["answer"].lower(), r"19[\s-]*months?")
-        for source in ("products.md", "shipping.md", "warranty.md"):
-            self.assertIn(source, result["answer"])
+        self.assertEqual(verified_sources(trace), ["products.md", "shipping.md", "warranty.md"])
+
+    def test_general_knowledge_does_not_invent_document_sources(self):
+        result = run_agent(self.runner, self.cfg, "Where is Lionel Messi from?")
+        trace = tool_trace(result["messages"])
+        print("\nACTUAL GENERAL-KNOWLEDGE ANSWER:\n", result["answer"], "\nPROVENANCE:", provenance(trace))
+        self.assertIsNone(result["error"], result["error"])
+        self.assertIn("argentina", result["answer"].casefold())
+        self.assertNotIn("biography.md", result["answer"].casefold())
+        self.assertEqual(verified_sources(trace), [])
+        self.assertIn("General knowledge", provenance(trace))
 
     def test_missing_information(self):
         result = run_agent(self.runner, self.cfg, "Who is the CEO of Velmora Robotics?")

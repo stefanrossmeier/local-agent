@@ -1,0 +1,73 @@
+name: local-first-llm-agent
+
+x-ollama: &ollama
+  image: ollama/ollama:0.40.22
+  environment:
+    OLLAMA_HOST: 0.0.0.0:11434
+    OLLAMA_NO_CLOUD: "1"
+    OLLAMA_NUM_PARALLEL: "1"
+    OLLAMA_MAX_LOADED_MODELS: "1"
+    OLLAMA_KEEP_ALIVE: "0"
+  volumes:
+    - models:/root/.ollama
+  healthcheck:
+    test: ["CMD", "ollama", "list"]
+    interval: 3s
+    timeout: 5s
+    retries: 40
+
+services:
+  ollama:
+    <<: *ollama
+    networks: [runtime]
+  # Explicitly selected by setup.sh; never part of a normal `up`.
+  download:
+    <<: *ollama
+    profiles: [setup]
+    networks: [downloads]
+  app:
+    image: local-first-llm-agent:local
+    build: .
+    init: true
+    environment:
+      CHAT_MODEL: ${CHAT_MODEL:?Use the entry-point scripts to load .env.example}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:?Missing EMBEDDING_MODEL}
+      THINKING: ${THINKING:?Missing THINKING}
+      CONTEXT_LENGTH: ${CONTEXT_LENGTH:?Missing CONTEXT_LENGTH}
+      MAX_OUTPUT_TOKENS: ${MAX_OUTPUT_TOKENS:?Missing MAX_OUTPUT_TOKENS}
+      TEMPERATURE: ${TEMPERATURE-}
+      CHUNK_SIZE: ${CHUNK_SIZE:?Missing CHUNK_SIZE}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:?Missing CHUNK_OVERLAP}
+      TOP_K: ${TOP_K:?Missing TOP_K}
+      MAX_AGENT_STEPS: ${MAX_AGENT_STEPS:?Missing MAX_AGENT_STEPS}
+    volumes:
+      - index:/storage
+      - chats:/sessions
+      - ./data:/app/data:ro
+    ports:
+      - "127.0.0.1:${WEB_PORT:?Missing WEB_PORT}:8501"
+    # Docker 29 skips published ports on internal-only networks. The entrypoint
+    # removes UI-bridge default routes, then permanently drops root/capabilities.
+    networks: [runtime, ui]
+    dns: [127.0.0.1]  # Docker still resolves service names, but cannot forward DNS.
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+networks:
+  runtime:
+    internal: true
+  ui: {}
+  downloads: {}
+volumes:
+  models: {}
+  index: {}
+  chats: {}

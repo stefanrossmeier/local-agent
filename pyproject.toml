@@ -1,0 +1,12 @@
+[project]
+name = "local-agent"
+version = "0.1.0"
+description = "A Docker-only offline chatbot with retrieval and native tool calls"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "langchain==1.6.0",
+  "langchain-ollama==1.2.0",
+  "langchain-chroma==1.2.0",
+  "langchain-text-splitters==1.2.0",
+  "streamlit==1.68.0",
+]
